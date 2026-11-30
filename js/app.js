@@ -20,6 +20,12 @@ function defaultState() {
     placedDecor: ['window'],
     busy: { on: false, since: 0 },
     surprisesSeen: [],
+    dateSurprisesSeen: [],   // e.g. 'birthday-2026'
+    letters: [],             // every note she's received, to re-read later
+    giftsRedeemed: [],
+    events: [],              // { type: 'hatch'|'evolve', creatureId, stage?, at }
+    stats: { pets: 0, treats: 0 },
+    lastRecapMonth: null,
     debugOffset: 0,
   };
 }
@@ -28,7 +34,7 @@ let state = load();
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+    if (raw) { const st = Object.assign(defaultState(), JSON.parse(raw)); st.stats = Object.assign({ pets: 0, treats: 0 }, st.stats); return st; }
   } catch (e) { /* storage unavailable: play without saving */ }
   return defaultState();
 }
@@ -45,9 +51,42 @@ const $ = (sel, root = document) => root.querySelector(sel);
 
 function hobbyOf(c) { return HOBBIES[c.hobby] || HOBBIES.custom; }
 function hobbyLabel(c) { return c.hobbyLabel || hobbyOf(c).label; }
-function say(c, kind) {
-  return pick(LINES[kind]).replace('{owner}', OWNER_NAME).replace('{hobby}', hobbyLabel(c).toLowerCase());
+function say(c, kind, friend) {
+  return pick(LINES[kind]).replace('{owner}', OWNER_NAME).replace('{hobby}', hobbyLabel(c).toLowerCase()).replace('{friend}', friend ? friend.name : '');
 }
+
+// ---------- Calendar occasions ----------
+const pad2 = n => String(n).padStart(2, '0');
+function mmdd(d) { return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function occasion() {
+  const d = new Date(now()), m = d.getMonth(), md = mmdd(d);
+  return {
+    season: m === 11 || m <= 1 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn',
+    birthday: !!BIRTHDAY && md === BIRTHDAY,
+    valentines: md === '02-14',
+    christmasy: m === 11,
+    halloween: m === 9,
+  };
+}
+function hatFor(c) { return c.hat || (occasion().birthday ? 'party' : null); }
+function spriteFor(c, expr) { return creatureSprite(stageOf(c.xp), hobbyOf(c).palette, expr, hatFor(c), c.hobby); }
+
+// ---------- Friendships: both creatures done in the same week, two weeks or more ----------
+function weekKey(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d.getTime(); }
+function friendships() {
+  const weeks = {};
+  for (const s of state.sessions) (weeks[s.creatureId] = weeks[s.creatureId] || new Set()).add(weekKey(s.at));
+  const pairs = [];
+  const cs = state.creatures.filter(c => !c.egg);
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+    const a = weeks[cs[i].id], b = weeks[cs[j].id];
+    if (!a || !b) continue;
+    let shared = 0; a.forEach(w => { if (b.has(w)) shared++; });
+    if (shared >= 2) pairs.push([cs[i], cs[j]]);
+  }
+  return pairs;
+}
+function friendsOf(c) { return friendships().filter(p => p.includes(c)).map(p => p[0] === c ? p[1] : p[0]); }
 
 // ======================================================================
 // Game rules
@@ -110,7 +149,7 @@ function logSession(c, form) {
   const stars = starsFor(form);
   const coins = Math.round(xp * XP.coinRate);
   const session = {
-    id: uid(), creatureId: c.id, at: now(), minutes: form.minutes, quality: form.quality,
+    id: uid(), creatureId: c.id, at: now(), minutes: form.minutes, quality: form.quality, photo: !!form.photo,
     milestone: form.milestone ? (form.milestoneText || 'A milestone!') : null,
     challenge: form.challengeDone ? c.challenge.text : null,
     note: form.note || '', xp, stars,
@@ -120,6 +159,7 @@ function logSession(c, form) {
   c.lastSessionAt = now();
   state.coins += coins;
   if (form.challengeDone) newChallenge(c);
+  if (stageOf(c.xp) > stageBefore) state.events.push({ type: 'evolve', creatureId: c.id, stage: stageOf(c.xp), at: now() });
   if (state.busy.on) setBusy(false);
   save();
   return {
@@ -138,6 +178,9 @@ function surpriseProgress() {
     milestone: state.sessions.filter(s => s.milestone).length,
     stars: state.sessions.reduce((a, s) => a + s.stars, 0),
     stage: hatched.reduce((a, c) => Math.max(a, stageOf(c.xp)), -1),
+    friends: friendships().length,
+    photos: state.sessions.filter(s => s.photo).length,
+    pets: state.stats.pets,
   };
 }
 function pendingSurprises() {
@@ -153,6 +196,17 @@ function pendingSurprises() {
     if (s.gift && s.gift.hat && !state.ownedHats.includes(s.gift.hat)) state.ownedHats.push(s.gift.hat);
     out.push(s);
   }
+  // once-a-year date notes
+  const d = new Date(now()), md = mmdd(d), yr = d.getFullYear();
+  for (const s of DATE_SURPRISES) {
+    const key = `${s.id}-${yr}`;
+    if (s.date() !== md || state.dateSurprisesSeen.includes(key)) continue;
+    state.dateSurprisesSeen.push(key);
+    if (s.gift && s.gift.coins) state.coins += s.gift.coins;
+    if (s.gift && s.gift.hat && !state.ownedHats.includes(s.gift.hat)) state.ownedHats.push(s.gift.hat);
+    out.push(s);
+  }
+  out.forEach(s => state.letters.push({ title: s.title, message: s.message, at: now() }));
   if (out.length) save();
   return out;
 }
@@ -182,10 +236,15 @@ function currentSky() { return skyKind(new Date(now()).getHours()); }
 
 function drawRoom(t) {
   const sky = currentSky();
-  const key = sky + '|' + state.placedDecor.join(',');
-  if (key !== bgKey) { const b = bg.getContext('2d'); b.clearRect(0, 0, ROOM_W, ROOM_H); drawRoomBackground(b, state.placedDecor, sky); bgKey = key; }
+  const occ = occasion();
+  const key = sky + '|' + state.placedDecor.join(',') + '|' + JSON.stringify(occ);
+  if (key !== bgKey) {
+    const b = bg.getContext('2d'); b.clearRect(0, 0, ROOM_W, ROOM_H);
+    drawRoomBackground(b, state.placedDecor, sky); drawSeasonalStatic(b, occ); bgKey = key;
+  }
   rctx.clearRect(0, 0, ROOM_W, ROOM_H);
   rctx.drawImage(bg, 0, 0);
+  if (state.placedDecor.includes('window')) drawWindowWeather(rctx, t, occ, sky);
 
   const list = state.creatures;
   const drawn = list.map((c, i) => ({ c, a: actorFor(c, i, list.length) })).sort((p, q) => p.a.ground - q.a.ground);
@@ -219,7 +278,7 @@ function drawRoom(t) {
     let expr = EXPR[m.kind];
     if (t < a.blinkUntil && expr !== 'sleepy' && expr !== 'thrilled') expr = 'blink';
     if (t < a.hopUntil) expr = 'thrilled';
-    sprite = creatureSprite(stageOf(c.xp), hobbyOf(c).palette, expr, c.hat);
+    sprite = spriteFor(c, expr);
     const x = Math.round(a.x), y = a.ground;
     rctx.fillStyle = 'rgba(80,40,40,0.15)'; rctx.fillRect(x - 9, y - 1, 18, 2);
     rctx.save();
@@ -260,9 +319,21 @@ const bubbleLayer = $('#bubbles');
 let nextChatter = performance.now() + 2500;
 function updateBubbles(t) {
   if (t > nextChatter && state.creatures.length) {
-    const c = pick(state.creatures);
-    const a = actors.get(c.id);
-    if (a && !a.say) a.say = { text: c.egg ? pick(LINES.egg) : say(c, mood(c).kind === 'busy' ? 'busy' : mood(c).kind), until: t + 3500 };
+    const pairs = state.busy.on ? [] : friendships();
+    if (pairs.length && Math.random() < 0.4) {
+      const [c1, c2] = pick(pairs).sort(() => Math.random() - 0.5);
+      const a1 = actors.get(c1.id), a2 = actors.get(c2.id);
+      if (a1 && a2 && !a1.say && !a2.say) {
+        a1.say = { text: say(c1, 'friendHello', c2), until: t + 2200 };
+        a2.say = { text: say(c2, 'friendReply', c1), until: t + 4800, from: t + 2200 };
+        a1.target = clamp(a2.x + (a1.x < a2.x ? -14 : 14), 14, ROOM_W - 14); a1.idleUntil = 0;
+        a2.hopUntil = t + 2600;
+      }
+    } else {
+      const c = pick(state.creatures);
+      const a = actors.get(c.id);
+      if (a && !a.say) a.say = { text: c.egg ? pick(LINES.egg) : say(c, mood(c).kind === 'busy' ? 'busy' : mood(c).kind), until: t + 3500 };
+    }
     nextChatter = t + 6000 + Math.random() * 6000;
   }
   const want = new Set();
@@ -270,6 +341,7 @@ function updateBubbles(t) {
     const a = actors.get(c.id);
     if (!a || !a.say) continue;
     if (t > a.say.until) { a.say = null; continue; }
+    if (a.say.from && t < a.say.from) continue;
     want.add(c.id);
     let el = bubbleLayer.querySelector(`[data-id="${c.id}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'bubble'; el.dataset.id = c.id; bubbleLayer.appendChild(el); }
@@ -296,6 +368,7 @@ roomCanvas.addEventListener('click', e => {
     const a = actors.get(best.id);
     a.hopUntil = performance.now() + 400;
     if (!best.egg) spawnHearts(a.x, a.ground - 24, 3);
+    Sfx.tap();
     openCreature(best.id);
   }
 });
@@ -309,9 +382,14 @@ function mountStage(container, c, opts = {}) {
   wrap.className = 'stage-view';
   const cv = document.createElement('canvas'); cv.width = 52; cv.height = 38;
   wrap.appendChild(cv);
-  if (opts.line) { const b = document.createElement('div'); b.className = 'bubble'; b.textContent = opts.line; wrap.appendChild(b); }
+  const bub = document.createElement('div'); bub.className = 'bubble'; bub.textContent = opts.line || '';
+  if (!opts.line) bub.style.display = 'none';
+  wrap.appendChild(bub);
+  const food = document.createElement('div'); food.className = 'food hidden'; wrap.appendChild(food);
   container.appendChild(wrap);
-  stageScene = { canvas: cv, ctx: cv.getContext('2d'), c, particles: [], hopUntil: 0, forceExpr: opts.expr || null, flashUntil: 0, nextBlink: 0, blinkUntil: 0 };
+  stageScene = { canvas: cv, ctx: cv.getContext('2d'), c, particles: [], hopUntil: 0, forceExpr: opts.expr || null, flashUntil: 0, nextBlink: 0, blinkUntil: 0,
+    bubble: bub, food, munchUntil: 0,
+    say(text) { bub.textContent = text; bub.style.display = ''; bub.style.animation = 'none'; void bub.offsetWidth; bub.style.animation = ''; } };
   if (opts.hearts) { stageScene.hopUntil = performance.now() + 500; spawnHearts(26, 10, 8, stageScene.particles); }
   cv.addEventListener('click', () => onStageTap());
   return stageScene;
@@ -333,8 +411,9 @@ function drawStage(t) {
     if (t > s.nextBlink) { s.blinkUntil = t + 140; s.nextBlink = t + 2500 + Math.random() * 3000; }
     if (t < s.blinkUntil && expr !== 'sleepy' && expr !== 'thrilled') expr = 'blink';
     if (t < s.hopUntil) expr = 'thrilled';
+    if (t < s.munchUntil) expr = Math.floor(t / 150) % 2 ? 'thrilled' : 'happy';
     const bob = (expr === 'sleepy') ? 0 : Math.floor(t / 450) % 2;
-    ctx.drawImage(creatureSprite(stageOf(c.xp), hobbyOf(c).palette, expr, c.hat), 10, y - 32 - bob);
+    ctx.drawImage(spriteFor(c, expr), 10, y - 32 - bob);
     if (expr === 'sleepy') { ctx.fillStyle = '#7b6bd6'; const zt = (t / 900) % 3; drawZ(ctx, 38 + Math.round(zt * 2), 10 - Math.round(zt * 3)); }
   }
   if (t < s.flashUntil) { ctx.fillStyle = `rgba(255,255,255,${Math.min(1, (s.flashUntil - t) / 600)})`; ctx.fillRect(0, 0, 52, 38); }
@@ -391,7 +470,7 @@ function miniCanvas(c, size = 32) {
   const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
   const ctx = cv.getContext('2d');
   if (c.egg) ctx.drawImage(eggSprite(hobbyOf(c).palette, c.egg.taps), 0, 0);
-  else ctx.drawImage(creatureSprite(stageOf(c.xp), hobbyOf(c).palette, EXPR[mood(c).kind], c.hat), 0, 0);
+  else ctx.drawImage(spriteFor(c, EXPR[mood(c).kind]), 0, 0);
   return cv;
 }
 
@@ -466,6 +545,7 @@ function openCreature(id) {
       <div class="row"><span>Mood</span><span><span class="hearts" style="color:#e8789a">${heartsStr(m.value)}</span> ${MOOD_LABEL[m.kind]}</span></div>
       <div class="row"><span>Likes ${esc(hobbyLabel(c).toLowerCase())}</span><span>${rhythmLabel(c.rhythm)}</span></div>
       <div class="row"><span>Last session</span><span>${fmtAgo(c.lastSessionAt)}</span></div>
+      ${friendsOf(c).length ? `<div class="row"><span>Best friends</span><span>💞 ${friendsOf(c).map(f => esc(f.name)).join(', ')}</span></div>` : ''}
       <div><div class="row"><span>Growing</span><span>${prog.text}</span></div><div class="bar gold"><i style="width:${prog.pct}%"></i></div></div>
     </div>
     <div class="challenge">
@@ -473,18 +553,61 @@ function openCreature(id) {
       <div class="row"><span>${esc(c.challenge.text)}</span><button class="btn soft small" id="reroll" title="Different idea">🎲</button></div>
     </div>
     <button class="btn block" id="logBtn">✨ Log ${esc(hobbyLabel(c).toLowerCase())} time</button>
-    <div class="actions">
+    <div class="actions three">
+      <button class="btn soft" id="treatBtn">🍪 Treat</button>
       <button class="btn soft" id="hatBtn">🎩 Hats</button>
-      <button class="btn soft" id="editBtn">✏️ Settings</button>
+      <button class="btn soft" id="editBtn">✏️ Edit</button>
     </div>
+    <p class="hint-line">Tap ${esc(c.name)} to give pets ♥</p>
   `);
   const kind = m.kind === 'busy' ? 'busy' : m.kind;
   mountStage($('#stageMount', body), c, { line: say(c, kind) });
-  onStageTap = () => { stageScene.hopUntil = performance.now() + 500; spawnHearts(26, 8, 4, stageScene.particles); };
+  let lastPet = 0;
+  onStageTap = () => {
+    const t = performance.now();
+    stageScene.hopUntil = t + 500; spawnHearts(26, 8, 3, stageScene.particles);
+    if (t - lastPet < 250) return;
+    lastPet = t;
+    state.stats.pets++; save(); Sfx.pet();
+    if (Math.random() < 0.5) stageScene.say(say(c, 'pet'));
+    if (state.stats.pets % 10 === 0) { const notes = pendingSurprises(); if (notes.length) afterEventWith(notes, () => openCreature(c.id)); }
+  };
+  $('#treatBtn', body).onclick = () => openTreats(c);
   $('#reroll', body).onclick = () => { newChallenge(c); save(); openCreature(c.id); };
   $('#logBtn', body).onclick = () => openLog(c);
   $('#hatBtn', body).onclick = () => openHats(c);
   $('#editBtn', body).onclick = () => openEdit(c);
+}
+
+function favoriteTreat(c) { let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return TREATS[h % TREATS.length]; }
+function openTreats(c) {
+  const today = dayKey(now());
+  const full = c.lastTreatDay === today;
+  const body = openSheet(`<h2>Treat for ${esc(c.name)}</h2>
+    <div id="stageMount"></div>
+    <p class="hint-line">${full ? `${esc(c.name)} already had a treat today. Tomorrow! ♥` : 'One treat a day. Just because you love them.'}</p>
+    <div class="treat-grid" id="tg">${TREATS.map(t => `<button data-t="${t.id}" ${full ? 'disabled' : ''}><span>${t.emoji}</span>${t.name}</button>`).join('')}</div>
+    <div style="height:10px"></div><button class="btn soft block" id="back">Back</button>`);
+  const st = mountStage($('#stageMount', body), c, { line: full ? pick(LINES.fullTummy) : null });
+  onStageTap = () => { st.hopUntil = performance.now() + 500; spawnHearts(26, 8, 3, st.particles); Sfx.pet(); };
+  body.querySelectorAll('#tg button').forEach(b => b.onclick = () => {
+    if (c.lastTreatDay === dayKey(now())) return;
+    const t = TREATS.find(x => x.id === b.dataset.t);
+    const fav = favoriteTreat(c).id === t.id;
+    c.lastTreatDay = dayKey(now()); state.stats.treats++; save();
+    body.querySelectorAll('#tg button').forEach(x => x.disabled = true);
+    st.food.textContent = t.emoji; st.food.classList.remove('hidden'); st.food.classList.add('drop');
+    setTimeout(() => {
+      st.food.classList.add('hidden'); st.food.classList.remove('drop');
+      st.munchUntil = performance.now() + 900; Sfx.munch();
+      setTimeout(() => {
+        st.hopUntil = performance.now() + 500; spawnHearts(26, 8, fav ? 10 : 5, st.particles);
+        st.say(fav ? pick(LINES.favorite) : say(c, 'treat'));
+        if (fav) $('.hint-line', body).textContent = `${t.emoji} is ${c.name}'s favorite!`;
+      }, 900);
+    }, 650);
+  });
+  $('#back', body).onclick = () => openCreature(c.id);
 }
 
 function openHats(c) {
@@ -582,12 +705,15 @@ function openEgg(c) {
     if (!c.egg) return;
     c.egg.taps++;
     stageScene.wobbleUntil = performance.now() + 350;
+    Sfx.crack();
     const left = TAPS_TO_HATCH - c.egg.taps;
     $('#hint', body).textContent = left > 3 ? 'Keep going…' : left > 0 ? 'It\'s moving!!' : '!!!';
     if (left <= 0) {
       c.egg = null;
       c.hatchedAt = now();
+      state.events.push({ type: 'hatch', creatureId: c.id, at: now() });
       save();
+      Sfx.hatch();
       stageScene.flashUntil = performance.now() + 600;
       stageScene.hopUntil = performance.now() + 500;
       spawnHearts(26, 8, 10, stageScene.particles);
@@ -623,6 +749,7 @@ function openLog(c) {
     <div id="msWrap" class="hidden"><input type="text" id="msT" maxlength="60" placeholder="${esc(MILESTONE_HINTS[c.hobby] || 'Learned something new!')}" style="margin-top:8px"></div>
     <label class="field">Little note (optional)</label>
     <textarea id="note" maxlength="280" placeholder="What did you play / make / learn?"></textarea>
+    <label class="photo-pick" id="pp"><input type="file" accept="image/*" id="ph" hidden><span id="phL">📸 Add a photo memory (optional)</span><img id="phImg" class="hidden" alt=""></label>
     <div style="height:14px"></div>
     <button class="btn block" id="save">Give ${esc(c.name)} the energy ✨</button>`);
   body.querySelectorAll('#mins .chip').forEach(b => b.onclick = () => {
@@ -633,10 +760,23 @@ function openLog(c) {
   });
   $('#ch', body).onclick = e => { f.challengeDone = !f.challengeDone; e.currentTarget.classList.toggle('on', f.challengeDone); };
   $('#ms', body).onclick = e => { f.milestone = !f.milestone; e.currentTarget.classList.toggle('on', f.milestone); $('#msWrap', body).classList.toggle('hidden', !f.milestone); };
-  $('#save', body).onclick = () => {
+  let photoData = null;
+  $('#ph', body).onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      photoData = await Photos.shrink(file);
+      $('#phImg', body).src = photoData; $('#phImg', body).classList.remove('hidden');
+      $('#phL', body).textContent = '📸 Photo added (tap to change)';
+    } catch (err) { toast('Couldn\'t read that photo.'); }
+  };
+  $('#save', body).onclick = async () => {
     f.note = $('#note', body).value.trim();
     f.milestoneText = $('#msT', body).value.trim() || $('#msT', body).placeholder;
+    f.photo = !!photoData;
     const res = logSession(c, f);
+    if (photoData) { try { await Photos.put(res.session.id, photoData); } catch (err) { res.session.photo = false; save(); toast('Photo couldn\'t be saved on this device.'); } }
+    Sfx.log();
     const a = actors.get(c.id); if (a) { a.hopUntil = performance.now() + 400; spawnHearts(a.x, a.ground - 24, 5); }
     showCelebration(c, res);
   };
@@ -665,28 +805,33 @@ function showEvolution(c, stage, next) {
     <div class="big">✨ ${esc(c.name)} is growing! ✨</div>
     <div id="stageMount"></div>
     <p class="pixel" style="font-size:18px;margin:6px 0">${esc(c.name)} became a <b>${STAGES[stage].name}</b>!</p>
+    ${stage === 3 ? `<p style="margin:0 0 10px">…and got ${ACCESSORY_NAMES[c.hobby] || ACCESSORY_NAMES.custom}! 🎁</p>` : ''}
     <button class="btn block" id="ok">So proud of you!</button></div>`, { center: true });
   const s = mountStage($('#stageMount', body), c, { expr: 'thrilled' });
   s.flashUntil = performance.now() + 600; s.hopUntil = performance.now() + 500;
   spawnHearts(26, 8, 10, s.particles);
+  Sfx.evolve();
   $('#ok', body).onclick = next;
 }
 
 // After hatching/logging: show any surprise notes, then continue.
-function afterEvent(then) {
-  const notes = pendingSurprises();
-  const steps = notes.map(s => next => {
-    const gift = s.gift ? (s.gift.coins ? `<p class="pixel" style="color:#b07a12;font-size:18px">+✦${s.gift.coins} sparkles</p>` : `<p class="pixel" style="font-size:18px">🎁 You got the ${esc((HATS.find(h => h.id === s.gift.hat) || {}).name || 'gift')}!</p>`) : '';
-    const body = openSheet(`<div class="celebrate"><div class="envelope">💌</div>
-      <div class="big">${esc(s.title)}</div>
-      <div class="letter">${esc(s.message)}</div>${gift}
-      <button class="btn block" id="ok">♥</button></div>`, { center: true });
-    $('#ok', body).onclick = next;
-  });
+function afterEvent(then) { afterEventWith(pendingSurprises(), then); }
+function showLetter(s, next) {
+  Sfx.letter();
+  const g = s.gift || {};
+  const gift = (g.coins ? `<p class="pixel" style="color:#b07a12;font-size:18px;margin:6px 0">+✦${g.coins} sparkles</p>` : '')
+    + (g.hat ? `<p class="pixel" style="font-size:18px;margin:6px 0">🎁 You got the ${esc((HATS.find(h => h.id === g.hat) || {}).name || 'gift')}!</p>` : '');
+  const body = openSheet(`<div class="celebrate"><div class="envelope">💌</div>
+    <div class="big">${esc(s.title)}</div>
+    <div class="letter">${esc(s.message)}</div>${gift}
+    <button class="btn block" id="ok">♥</button></div>`, { center: true, onClose: next });
+  $('#ok', body).onclick = () => closeSheet();
+}
+function afterEventWith(notes, then) {
+  const steps = notes.map(s => next => showLetter(s, next));
   steps.push(() => then());
   runQueue(steps);
 }
-
 // ======================================================================
 // Logbook tab
 // ======================================================================
@@ -720,8 +865,9 @@ function renderLogTab() {
     </div>
     <div class="section-title cal-head"><button id="pm">‹</button><span>${first.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</span><button id="nm">›</button></div>
     <div class="card"><div class="cal">${cells}</div></div>
+    <button class="btn soft block" id="recapBtn" style="margin-top:10px">📅 ${first.toLocaleString(undefined, { month: 'long' })} recap</button>
     <div class="section-title">🏆 Trophy shelf</div>
-    <div class="card">${milestones.length ? milestones.map(s => { const c = cName(s.creatureId); return `<div class="trophy"><span style="font-size:24px">🏆</span><div><div>${esc(s.milestone)}</div><div style="font-size:12px;color:var(--muted)">${esc(c.name)} · ${new Date(s.at).toLocaleDateString()}</div></div></div>`; }).join('') : '<div class="empty-note">Milestones you log will sit here, all shiny.</div>'}</div>
+    <div class="card">${milestones.length ? milestones.map(s => { const c = cName(s.creatureId); return `<div class="trophy">${s.photo ? `<img class="thumb" data-photo="${s.id}" alt="">` : '<span style="font-size:24px">🏆</span>'}<div><div>${esc(s.milestone)}</div><div style="font-size:12px;color:var(--muted)">${esc(c.name)} · ${new Date(s.at).toLocaleDateString()}</div></div></div>`; }).join('') : '<div class="empty-note">Milestones you log will sit here, all shiny.</div>'}</div>
     <div class="section-title">📖 Logbook</div>
     <div class="card" id="entries">${sessions.length ? '' : '<div class="empty-note">No entries yet. Every session earns a gold star ⭐</div>'}</div>
     <div style="height:12px"></div>`;
@@ -737,6 +883,7 @@ function renderLogTab() {
         <div class="meta">${new Date(s.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}${s.challenge ? ' · ✅ ' + esc(s.challenge) : ''}</div>
         ${s.milestone ? `<div class="note">🏆 ${esc(s.milestone)}</div>` : ''}
         ${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
+        ${s.photo ? `<img class="thumb big" data-photo="${s.id}" alt="">` : ''}
       </div>
       <button class="del" title="Delete entry">✕</button>`;
     $('.del', row).onclick = () => {
@@ -744,10 +891,16 @@ function renderLogTab() {
       state.sessions = state.sessions.filter(x => x.id !== s.id);
       const cc = state.creatures.find(x => x.id === s.creatureId);
       if (cc) cc.xp = Math.max(0, cc.xp - s.xp);
+      if (s.photo) Photos.del(s.id).catch(() => {});
       save(); renderAll();
     };
     entries.appendChild(row);
   });
+  el.querySelectorAll('img[data-photo]').forEach(img => {
+    Photos.get(img.dataset.photo).then(src => { if (src) img.src = src; else img.remove(); }).catch(() => img.remove());
+    img.onclick = () => { if (img.src) openSheet(`<img class="photo-view" src="${img.src}" alt="">`, { center: true }); };
+  });
+  $('#recapBtn', el).onclick = () => openRecap(calMonth.y, calMonth.m);
   $('#pm', el).onclick = () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } renderLogTab(); };
   $('#nm', el).onclick = () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } renderLogTab(); };
 }
@@ -769,7 +922,7 @@ function renderShopTab() {
       hats.appendChild(d); return;
     }
     hats.appendChild(shopItem(hatOnCreature(h.id), h.name, h.price, owned, owned ? 'Owned ♥' : null, () => {
-      state.coins -= h.price; state.ownedHats.push(h.id); save(); toast(`Got the ${h.name}! Put it on in a creature's 🎩 Hats.`); renderAll();
+      state.coins -= h.price; state.ownedHats.push(h.id); save(); Sfx.coin(); toast(`Got the ${h.name}! Put it on in a creature's 🎩 Hats.`); renderAll();
     }));
   });
   const decor = $('#decor', el);
@@ -777,7 +930,7 @@ function renderShopTab() {
     const owned = state.ownedDecor.includes(d.id);
     const placed = state.placedDecor.includes(d.id);
     const item = shopItem(decorPreview(d.id), d.name, d.price, owned, null, () => {
-      state.coins -= d.price; state.ownedDecor.push(d.id); state.placedDecor.push(d.id); save(); toast(`${d.name} added to the room!`); renderAll();
+      state.coins -= d.price; state.ownedDecor.push(d.id); state.placedDecor.push(d.id); save(); Sfx.coin(); toast(`${d.name} added to the room!`); renderAll();
     });
     if (owned) {
       const t = document.createElement('button');
@@ -819,10 +972,18 @@ function renderMoreTab() {
       <p style="margin-top:0">Life gets busy. Turn this on and your friends take a cozy nap: no one gets lonely, and the clock stops until you're back. Logging any session turns it off.</p>
       <button class="btn block ${state.busy.on ? 'soft' : ''}" id="busy">${state.busy.on ? '☀️ I\'m back! Wake everyone up' : '🌙 Start busy-week mode'}</button>
     </div>
+    <div class="section-title">💌 Letters</div>
+    <div class="card">
+      <p style="margin-top:0">Every note you've received, to read again whenever.</p>
+      <button class="btn soft block" id="letters">Open letters (${state.letters.length})</button>
+    </div>
+    <div class="section-title">🔊 Sound</div>
+    <div class="card"><button class="btn soft block" id="snd">${Sfx.muted ? '🔇 Sound is off (tap to turn on)' : '🔊 Sound is on (tap to mute)'}</button></div>
     <div class="section-title">💾 Your data</div>
     <div class="card">
-      <p style="margin-top:0">Everything is saved on this phone. Make a backup now and then, or move it to a new device.</p>
-      <div class="actions"><button class="btn soft" id="exp">Copy backup</button><button class="btn soft" id="imp">Restore</button></div>
+      <p style="margin-top:0">Everything is saved on this phone. Save a backup file now and then, or use it to move to a new phone. (Photos stay on this phone.)</p>
+      <div class="actions"><button class="btn soft" id="exp">Save backup</button><label class="btn soft" for="impF">Restore</label></div>
+      <input type="file" id="impF" accept=".json,application/json" hidden>
     </div>
     ${DEBUG ? `<div class="section-title">🛠 Debug</div><div class="card"><p style="margin-top:0">Time offset: ${(state.debugOffset / DAY).toFixed(1)} days</p>
       <div class="actions"><button class="btn soft" id="tw1">+1 day</button><button class="btn soft" id="tw0">Reset time</button>
@@ -830,16 +991,26 @@ function renderMoreTab() {
     <p style="text-align:center;margin-top:24px">Made with ♥ for ${esc(OWNER_NAME)}</p>
   </div>`;
   $('#busy', el).onclick = () => { setBusy(!state.busy.on); toast(state.busy.on ? 'Shh… everyone\'s napping 🌙' : 'Good morning, friends! ☀️'); renderAll(); };
-  $('#exp', el).onclick = async () => {
-    const data = JSON.stringify(state);
-    try { await navigator.clipboard.writeText(data); toast('Backup copied! Paste it somewhere safe.'); }
-    catch (e) { prompt('Copy this backup:', data); }
+  $('#letters', el).onclick = openLetters;
+  $('#snd', el).onclick = () => { Sfx.setMuted(!Sfx.muted); Sfx.tap(); renderAll(); };
+  $('#exp', el).onclick = () => {
+    const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `hobbygachi-backup-${new Date(now()).toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Backup saved ♥');
   };
-  $('#imp', el).onclick = () => {
-    const raw = prompt('Paste your backup here:');
-    if (!raw) return;
-    try { state = Object.assign(defaultState(), JSON.parse(raw)); actors.clear(); save(); toast('Restored ♥'); renderAll(); }
-    catch (e) { toast('That backup didn\'t look right.'); }
+  $('#impF', el).onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const st = Object.assign(defaultState(), JSON.parse(await file.text()));
+      if (!Array.isArray(st.creatures)) throw new Error('bad');
+      if (!confirm('Replace everything on this phone with this backup?')) return;
+      state = st; actors.clear(); save(); toast('Restored ♥'); renderAll();
+    } catch (err) { toast('That backup didn\'t look right.'); }
   };
   if (DEBUG) {
     $('#tw1', el).onclick = () => { state.debugOffset += DAY; save(); renderAll(); };
@@ -872,7 +1043,157 @@ function renderAll() {
 // Refresh moods when coming back to the app
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sheet.classList.contains('hidden')) renderAll(); });
 
+// ======================================================================
+// Letters box
+// ======================================================================
+function openLetters() {
+  const list = [...state.letters].reverse();
+  const body = openSheet(`<h2>💌 Letters</h2>
+    ${list.length ? list.map((l, i) => `<details class="letter-item" ${i === 0 ? 'open' : ''}><summary><b>${esc(l.title)}</b><small>${new Date(l.at).toLocaleDateString()}</small></summary><div class="letter">${esc(l.message)}</div></details>`).join('')
+      : '<div class="empty-note">No letters yet… keep going ♥</div>'}`);
+  return body;
+}
+
+// ======================================================================
+// Gift links (made with gift.html)
+// ======================================================================
+function decodeGift(code) {
+  const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(decodeURIComponent(escape(atob(b64))));
+}
+function takeGiftFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('gift');
+  if (!code) return null;
+  params.delete('gift');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  try {
+    const g = decodeGift(code);
+    if (!g.i || state.giftsRedeemed.includes(g.i)) return null;
+    state.giftsRedeemed.push(g.i);
+    const gift = {};
+    if (g.c) { gift.coins = +g.c || 0; state.coins += gift.coins; }
+    if (g.h && HATS.some(h => h.id === g.h)) { gift.hat = g.h; if (!state.ownedHats.includes(g.h)) state.ownedHats.push(g.h); }
+    const letter = { title: g.t || 'A little surprise 💌', message: g.m || '♥', gift: (gift.coins || gift.hat) ? gift : null };
+    state.letters.push({ title: letter.title, message: letter.message, at: now() });
+    save();
+    return letter;
+  } catch (e) { return null; }
+}
+
+// ======================================================================
+// Monthly recap
+// ======================================================================
+function monthStats(y, m) {
+  const start = new Date(y, m, 1).getTime(), end = new Date(y, m + 1, 1).getTime();
+  const ss = state.sessions.filter(s => s.at >= start && s.at < end);
+  const per = {};
+  ss.forEach(s => { per[s.creatureId] = (per[s.creatureId] || 0) + 1; });
+  const ranked = Object.entries(per).sort((a, b) => b[1] - a[1])
+    .map(([id, n]) => ({ c: state.creatures.find(c => c.id === id), n })).filter(x => x.c);
+  const grew = state.events.filter(e => e.type === 'evolve' && e.at >= start && e.at < end)
+    .map(e => ({ c: state.creatures.find(c => c.id === e.creatureId), stage: e.stage })).filter(x => x.c);
+  const hatched = state.events.filter(e => e.type === 'hatch' && e.at >= start && e.at < end)
+    .map(e => state.creatures.find(c => c.id === e.creatureId)).filter(Boolean);
+  return {
+    sessions: ss.length, stars: ss.reduce((a, s) => a + s.stars, 0),
+    minutes: ss.reduce((a, s) => a + s.minutes, 0),
+    milestones: ss.filter(s => s.milestone).map(s => s.milestone),
+    ranked, grew, hatched,
+  };
+}
+
+async function renderRecapImage(y, m) {
+  try { await document.fonts.load('700 20px "Pixelify Sans"'); } catch (e) { /* ok */ }
+  const st = monthStats(y, m);
+  const W = 360;
+  const lines = [];
+  if (st.ranked[0]) lines.push(`Most loved: ${hobbyLabel(st.ranked[0].c)} ${hobbyOf(st.ranked[0].c).emoji} (${st.ranked[0].n}×)`);
+  st.hatched.forEach(c => lines.push(`Hatched: ${c.name} ${hobbyOf(c).emoji}`));
+  st.grew.forEach(g => lines.push(`${g.c.name} grew into a ${STAGES[g.stage].name}!`));
+  st.milestones.slice(0, 4).forEach(t => lines.push(`🏆 ${t}`));
+  const H = 330 + lines.length * 26 + 70;
+  const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+  const x = c.getContext('2d'); x.scale(2, 2); x.imageSmoothingEnabled = false;
+  x.fillStyle = '#fdf3e7'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#fffaf3'; x.strokeStyle = '#f0dccb'; x.lineWidth = 3;
+  x.beginPath(); x.roundRect(10, 10, W - 20, H - 20, 18); x.fill(); x.stroke();
+  x.textAlign = 'center';
+  x.fillStyle = '#c9587c'; x.font = '700 30px "Pixelify Sans", sans-serif';
+  x.fillText(`Your ${new Date(y, m, 1).toLocaleString(undefined, { month: 'long' })}`, W / 2, 56);
+  x.fillStyle = '#9a8088'; x.font = '600 14px Nunito, sans-serif'; x.fillText(`${OWNER_NAME}'s Hobbygachi · ${y}`, W / 2, 78);
+  // creatures on a little rug
+  const crew = st.ranked.slice(0, 4);
+  x.fillStyle = '#f5c6d2'; x.beginPath(); x.ellipse(W / 2, 178, 150, 14, 0, 0, Math.PI * 2); x.fill();
+  const show = crew.length ? crew : state.creatures.filter(cc => !cc.egg).slice(0, 4).map(cc => ({ c: cc, n: 0 }));
+  show.forEach((r, i) => {
+    const cx = W / 2 + (i - (show.length - 1) / 2) * 78;
+    x.drawImage(spriteFor(r.c, 'thrilled'), Math.round(cx - 32), 116, 64, 64);
+  });
+  // stats
+  const box = (bx, label, val) => {
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#f0dccb'; x.lineWidth = 2;
+    x.beginPath(); x.roundRect(bx, 204, 74, 62, 12); x.fill(); x.stroke();
+    x.fillStyle = label === 'stars' ? '#e0a020' : '#4a3640'; x.font = '700 22px "Pixelify Sans", sans-serif'; x.fillText(val, bx + 37, 234);
+    x.fillStyle = '#9a8088'; x.font = '600 12px Nunito, sans-serif'; x.fillText(label, bx + 37, 254);
+  };
+  box(26, 'stars', String(st.stars)); box(106, 'sessions', String(st.sessions));
+  box(186, 'hours', (st.minutes / 60).toFixed(st.minutes % 60 ? 1 : 0)); box(266, 'milestones', String(st.milestones.length));
+  x.textAlign = 'left'; x.fillStyle = '#4a3640'; x.font = '700 15px Nunito, sans-serif';
+  lines.forEach((l, i) => x.fillText(l, 30, 300 + i * 26));
+  x.textAlign = 'center'; x.fillStyle = '#c9587c'; x.font = '700 18px "Pixelify Sans", sans-serif';
+  x.fillText(pick(RECAP_SIGNOFFS), W / 2, H - 40);
+  return { url: c.toDataURL('image/png'), st };
+}
+
+async function openRecap(y, m, onClose) {
+  const { url, st } = await renderRecapImage(y, m);
+  const body = openSheet(`<h2>📅 Monthly recap</h2>
+    ${st.sessions ? '' : '<p class="hint-line">No sessions this month yet, but here\'s your crew ♥</p>'}
+    <img class="recap-img" src="${url}" alt="Monthly recap">
+    <p class="hint-line">Long-press the picture to save it.</p>
+    ${navigator.share ? '<button class="btn block" id="share">Share</button>' : ''}`, { onClose });
+  Sfx.letter();
+  const sh = $('#share', body);
+  if (sh) sh.onclick = async () => {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], 'hobbygachi-recap.png', { type: 'image/png' });
+      await navigator.share({ files: [file], title: 'My Hobbygachi month' });
+    } catch (e) { /* cancelled */ }
+  };
+}
+
+// ======================================================================
+// Boot
+// ======================================================================
+const soundBtn = $('#soundBtn');
+function paintSound() { soundBtn.textContent = Sfx.muted ? '🔇' : '🔊'; }
+soundBtn.onclick = () => { Sfx.setMuted(!Sfx.muted); paintSound(); Sfx.tap(); if (activeTab === 'more') renderAll(); };
+paintSound();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
 renderAll();
 requestAnimationFrame(loop);
+
+(function bootQueue() {
+  const steps = [];
+  const gift = takeGiftFromUrl();
+  if (gift) steps.push(next => showLetter(gift, next));
+  const notes = pendingSurprises();
+  notes.forEach(n => steps.push(next => showLetter(n, next)));
+  const d = new Date(now());
+  const curKey = `${d.getFullYear()}-${d.getMonth()}`;
+  if (state.lastRecapMonth !== curKey) {
+    const hadRecap = state.lastRecapMonth !== null || state.sessions.length > 0;
+    state.lastRecapMonth = curKey; save();
+    const py = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(), pm = (d.getMonth() + 11) % 12;
+    if (hadRecap && monthStats(py, pm).sessions > 0) steps.push(next => openRecap(py, pm, next));
+  }
+  if (steps.length) { steps.push(() => renderAll()); runQueue(steps); }
+})();
 window.__hobbygachi = { get state() { return state; }, stageOf, mood };
 })();

@@ -144,3 +144,68 @@ const SURPRISES = [
   { id: 'first-legend', when: { type: 'stage', stage: 4 }, title: 'A LEGEND 👑',
     message: 'A real legend. All those little sessions added up to something huge. I love you!', gift: { coins: 150 } },
 ];
+
+// ---------- Special dates ----------
+// 'MM-DD' strings. Set these so the room throws a party and a note appears!
+const BIRTHDAY = null;     // e.g. '04-23'  ← Lydia's birthday
+const ANNIVERSARY = null;  // e.g. '09-02'  ← your anniversary
+
+// Notes that appear once per year on a date. Write your own!
+const DATE_SURPRISES = [
+  { id: 'birthday', date: () => BIRTHDAY, title: 'Happy birthday!! 🎂',
+    message: 'Everyone in the room got dressed up for you. Happy birthday, Lydia. ♥', gift: { coins: 100 } },
+  { id: 'anniversary', date: () => ANNIVERSARY, title: 'Happy anniversary 💕',
+    message: 'Another year of you. Lucky me.', gift: { coins: 50 } },
+  { id: 'valentines', date: () => '02-14', title: 'Be mine? 💘',
+    message: 'The creatures asked me to tell you they love you. So do I.' },
+  { id: 'christmas', date: () => '12-25', title: 'Merry Christmas 🎄',
+    message: 'Cozy day, cozy room, cozy you. Merry Christmas!', gift: { coins: 50 } },
+  { id: 'newyear', date: () => '01-01', title: 'Happy New Year ✨',
+    message: 'Here\'s to another year of doing the things that make you happy.' },
+];
+
+// Signed at the bottom of each monthly recap (one is picked at random).
+const RECAP_SIGNOFFS = [
+  'So proud of you ♥',
+  'Look at everything you made time for!',
+  'Another month of being wonderful.',
+];
+
+// ---------- Treats (affection only, one per creature per day) ----------
+const TREATS = [
+  { id: 'cookie',   name: 'Cookie',      emoji: '🍪' },
+  { id: 'berry',    name: 'Strawberry',  emoji: '🍓' },
+  { id: 'onigiri',  name: 'Rice ball',   emoji: '🍙' },
+  { id: 'dumpling', name: 'Dumpling',    emoji: '🥟' },
+  { id: 'pudding',  name: 'Pudding',     emoji: '🍮' },
+  { id: 'tea',      name: 'Warm tea',    emoji: '🍵' },
+];
+
+// What each creature gets when it grows up (shown in the evolution message).
+const ACCESSORY_NAMES = {
+  guitar: 'their very own guitar', piano: 'a tiny keyboard', singing: 'a microphone', reading: 'reading glasses and a book',
+  writing: 'a trusty pencil', drawing: 'a beret and paintbrush', knitting: 'a ball of yarn', baking: 'a cupcake',
+  cooking: 'a wooden spoon', gardening: 'a watering can', running: 'a sweatband and sneakers', climbing: 'a chalk bag',
+  yoga: 'a yoga mat', dance: 'a tutu', photo: 'a camera', custom: 'a magic star wand',
+};
+
+// Extra surprises for newer features (merged into SURPRISES).
+SURPRISES.push(
+  { id: 'first-friends', when: { type: 'friends', count: 1 }, title: 'Best friends 💞',
+    message: 'Two of your hobby friends are besties now. Balance looks good on you.' },
+  { id: 'first-photo', when: { type: 'photos', count: 1 }, title: 'A memory! 📸',
+    message: 'Your first photo memory. I love seeing what you make.' },
+  { id: 'pets-50', when: { type: 'pets', count: 50 }, title: 'So many pets 🥰',
+    message: 'Fifty pets! They are VERY spoiled. Like someone else I know.' },
+  { id: 'first-grownup', when: { type: 'stage', stage: 3 }, title: 'All grown up 🌟',
+    message: 'Someone got their own hobby gear! You did that, one session at a time.', gift: { coins: 80 } },
+);
+
+Object.assign(LINES, {
+  pet: ['hehe that tickles!', '*purrs*', 'More pets pls', '♥♥♥', '*happy squish*'],
+  treat: ['Yum!! Thank you!', 'nom nom nom', 'So tasty ♥', '*happy munching*'],
+  favorite: ['MY FAVORITE!!!', 'How did you know?! ♥♥', 'Best. Day. Ever.'],
+  fullTummy: ['I\'m so full! Tomorrow? ♥', 'One treat a day keeps me round enough!'],
+  friendHello: ['Hi {friend}!! ♥', '{friend}! Wanna hang?', 'Look, it\'s {friend}!', 'I missed you, {friend}!'],
+  friendReply: ['Hiii {friend}!', 'Always, {friend} ♥', 'Best buds!', '*happy wiggle*'],
+});

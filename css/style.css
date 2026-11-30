@@ -229,3 +229,26 @@ textarea { min-height: 64px; resize: vertical; }
   background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 30; font-size: 14px;
   animation: up .2s ease-out; max-width: calc(100% - 32px);
 }
+
+/* ---------- v2 additions ---------- */
+.top-right { display: flex; align-items: center; gap: 8px; }
+.sound-btn { border: 2px solid var(--line); background: #fff; border-radius: 999px; width: 34px; height: 34px; font-size: 16px; padding: 0; }
+.actions.three { grid-template-columns: repeat(3, 1fr); }
+.hint-line { text-align: center; color: var(--muted); font-size: 13px; margin: 8px 0; }
+.stage-view .food { position: absolute; left: 50%; top: 10%; font-size: 34px; transform: translateX(-50%); }
+.stage-view .food.drop { animation: drop .65s ease-in forwards; }
+@keyframes drop { from { top: 0%; opacity: 0; } 30% { opacity: 1; } to { top: 48%; opacity: 1; transform: translateX(-50%) scale(.7); } }
+.treat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.treat-grid button { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 4px; font-size: 13px; }
+.treat-grid button span { display: block; font-size: 28px; }
+.treat-grid button:disabled { opacity: .45; }
+.photo-pick { display: block; margin-top: 10px; border: 2px dashed var(--line); border-radius: 14px; padding: 12px; text-align: center; color: var(--muted); font-size: 14px; background: #fff; }
+.photo-pick img { display: block; max-width: 100%; max-height: 180px; margin: 8px auto 0; border-radius: 10px; }
+.thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; flex: none; border: 2px solid var(--line); }
+.thumb.big { width: 100%; height: auto; max-height: 220px; margin-top: 6px; }
+.photo-view { display: block; max-width: 100%; max-height: 75dvh; margin: 24px auto 0; border-radius: 14px; }
+.recap-img { display: block; width: 100%; height: auto; border-radius: 16px; margin: 8px 0; }
+.letter-item { border-bottom: 2px dashed var(--line); padding: 10px 0; }
+.letter-item summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.letter-item summary small { color: var(--muted); font-weight: 600; flex: none; }
+.letter-item .letter { margin-bottom: 4px; }

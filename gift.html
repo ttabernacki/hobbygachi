@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Gift Maker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { padding-bottom: 32px; }
+    main { padding-top: 16px; }
+    #out { word-break: break-all; font-size: 13px; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 10px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="pixel" style="color:var(--accent-dark);margin:0 0 4px">💌 Gift Maker</h1>
+    <p style="color:var(--muted);margin:0">Write a note, make a link, send it to her. When she opens the link, an envelope pops up in her room (once).</p>
+
+    <div class="card" style="margin-top:14px">
+      <label class="field">Title</label>
+      <input type="text" id="t" maxlength="40" placeholder="Just because 💌">
+      <label class="field">Message</label>
+      <textarea id="m" maxlength="600" placeholder="Write something sweet…" style="min-height:120px"></textarea>
+      <label class="field">Sparkles to include (optional)</label>
+      <input type="number" id="c" min="0" max="999" placeholder="0">
+      <label class="field">Hat to gift (optional)</label>
+      <select id="h"><option value="">None</option></select>
+      <div style="height:14px"></div>
+      <button class="btn block" id="make">Make gift link</button>
+    </div>
+
+    <div class="card hidden" id="result" style="margin-top:14px">
+      <div class="pixel" style="font-size:18px;margin-bottom:8px">Your link 🎁</div>
+      <div id="out"></div>
+      <div class="actions"><button class="btn soft" id="copy">Copy</button><button class="btn soft" id="share">Share</button></div>
+      <p style="color:var(--muted);font-size:13px">Tip: you can open it on her phone yourself to leave a surprise waiting.</p>
+    </div>
+  </main>
+  <script src="js/data.js"></script>
+  <script>
+    const sel = document.getElementById('h');
+    HATS.forEach(h => { const o = document.createElement('option'); o.value = h.id; o.textContent = h.name; sel.appendChild(o); });
+    const enc = obj => btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    let link = '';
+    document.getElementById('make').onclick = () => {
+      const g = { i: Math.random().toString(36).slice(2, 10), t: document.getElementById('t').value.trim() || 'Just because 💌',
+        m: document.getElementById('m').value.trim() || '♥', c: +document.getElementById('c').value || 0, h: sel.value || null };
+      link = new URL('./?gift=' + enc(g), location.href).href;
+      document.getElementById('out').textContent = link;
+      document.getElementById('result').classList.remove('hidden');
+    };
+    document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(link); alert('Copied!'); } catch (e) { prompt('Copy:', link); } };
+    document.getElementById('share').onclick = () => navigator.share ? navigator.share({ url: link, title: 'A little something 💌' }).catch(() => {}) : alert('Sharing not supported here, use Copy.');
+  </script>
+</body>
+</html>
