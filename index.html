@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fdf3e7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hobbygachi">
+  <title>Hobbygachi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Hobbygachi</h1>
+    <div class="coins" id="coins" title="Sparkles">✦ <span>0</span></div>
+  </header>
+
+  <main>
+    <section id="tab-room" class="tab active">
+      <div class="room-wrap" id="roomWrap">
+        <canvas id="room" width="160" height="120"></canvas>
+        <div id="bubbles"></div>
+      </div>
+      <div id="busyBanner" class="banner hidden">🌙 Busy-week mode is on. Everyone's napping, so take care of you ♥</div>
+      <div id="creatureList" class="creature-list"></div>
+    </section>
+
+    <section id="tab-log" class="tab"></section>
+    <section id="tab-shop" class="tab"></section>
+    <section id="tab-more" class="tab"></section>
+  </main>
+
+  <nav class="tabs">
+    <button data-tab="room" class="active"><span>🏠</span>Room</button>
+    <button data-tab="log"><span>⭐</span>Logbook</button>
+    <button data-tab="shop"><span>🎀</span>Shop</button>
+    <button data-tab="more"><span>🌙</span>More</button>
+  </nav>
+
+  <div id="sheet" class="sheet hidden" aria-modal="true" role="dialog">
+    <div class="sheet-backdrop"></div>
+    <div class="sheet-body"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
