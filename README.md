@@ -1,6 +1,6 @@
 # Hobbygachi 🥚
 
-A cozy little tamagotchi-style web game where each of Lydia's hobbies is a pixel creature that thrives when she does that hobby.
+A cozy little tamagotchi-style web game where each of Lydia's hobbies is a pixel creature that thrives when they do that hobby.
 
 Live: https://ttabernacki.github.io/hobbygachi/ · Gift maker: https://ttabernacki.github.io/hobbygachi/gift.html
 
@@ -15,7 +15,7 @@ Live: https://ttabernacki.github.io/hobbygachi/ · Gift maker: https://ttabernac
 - **Monthly recap** card on the 1st (or any month from the Logbook), which can be saved or shared.
 - **Busy-week mode** pauses everyone's clock.
 - **Surprises and letters**: love notes at milestones and on special dates, all kept in a Letters box.
-- **Gift links**: make a note at `/gift.html`, send her the link, and an envelope appears in her room (once).
+- **Gift links**: make a note at `/gift.html`, send Lydia the link, and an envelope appears in their room (once).
 - Installable to the home screen, works offline, with optional chiptune sounds.
 
 ## Customize

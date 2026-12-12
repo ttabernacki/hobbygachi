@@ -27,8 +27,8 @@ In Xcode:
 5. On the phone, the first time: **Settings → General → VPN & Device Management → trust your developer profile**. On recent iOS you also need to turn on **Settings → Privacy & Security → Developer Mode**.
 
 ## Free vs. paid Apple account
-- **Free Apple ID:** works, but the app **stops opening after 7 days**. Plug the phone in and press ▶︎ again to renew it. Her data is kept when you reinstall.
-- **Apple Developer Program ($99/yr):** builds last a year, and you can send the app with **TestFlight** (Product → Archive → Distribute → TestFlight). She installs it from the TestFlight app and gets updates without a cable.
+- **Free Apple ID:** works, but the app **stops opening after 7 days**. Plug the phone in and press ▶︎ again to renew it. Their data is kept when you reinstall.
+- **Apple Developer Program ($99/yr):** builds last a year, and you can send the app with **TestFlight** (Product → Archive → Distribute → TestFlight). Lydia installs it from the TestFlight app and gets updates without a cable.
 
 ## After changing the web code
 ```bash
@@ -36,7 +36,7 @@ npm run sync
 ```
 Then press ▶︎ in Xcode again. The website on GitHub Pages keeps working as before.
 
-## Moving her progress from the website/Home Screen version
+## Moving their progress from the website/Home Screen version
 Saves don't carry over between the website and the app on their own. In the old version, go to **More → Copy save code**. In the new app, go to **More → Paste save code**. Photos stay behind.
 
 ## How saving works in the app

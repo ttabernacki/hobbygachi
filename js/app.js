@@ -21,7 +21,7 @@ function defaultState() {
     busy: { on: false, since: 0 },
     surprisesSeen: [],
     dateSurprisesSeen: [],   // e.g. 'birthday-2026'
-    letters: [],             // every note she's received, to re-read later
+    letters: [],             // every note they've received, to re-read later
     giftsRedeemed: [],
     events: [],              // { type: 'hatch'|'evolve', creatureId, stage?, at }
     stats: { pets: 0, treats: 0 },
@@ -1091,7 +1091,7 @@ function openQuiz(c, J) {
     const card = $('#card', body), btns = $('#btns', body);
     if (i >= deck.length) {
       card.innerHTML = `<b>${right}/${deck.length}</b><small>${right === deck.length ? '¡Perfecto!' : '¡Muy bien!'}</small>`;
-      st.say(right >= deck.length - 1 ? '¡Eres una crack!|You\'re a star!' : '¡Buen trabajo! Seguimos mañana.|Good work! More tomorrow.');
+      st.say(right >= deck.length - 1 ? '¡Qué crack eres!|You\'re a star!' : '¡Buen trabajo! Seguimos mañana.|Good work! More tomorrow.');
       st.hopUntil = performance.now() + 500; spawnHearts(26, 8, right + 2, st.particles);
       btns.innerHTML = '<button class="btn" id="again">Again</button><button class="btn soft" id="bk">Back</button>';
       $('#again', btns).onclick = () => openQuiz(c, J); $('#bk', btns).onclick = () => openJournal(c);

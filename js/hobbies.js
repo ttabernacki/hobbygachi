@@ -164,7 +164,7 @@ const FEATURED = {
     // Spanish lines: 'spanish|english' (tap the bubble to flip)
     lines: {
       thrilled: ['¡Qué maravilla! ¡Lo hiciste genial!|How wonderful! You did great!', '¡Estoy que no quepo de la emoción!|I\'m bursting with excitement!',
-        '¡Ojalá practicáramos todos los días!|I wish we practiced every day!', '¡Eres una crack, {owner}!|You\'re a star, {owner}!'],
+        '¡Ojalá practicáramos todos los días!|I wish we practiced every day!', '¡Qué crack eres, {owner}!|You\'re a star, {owner}!'],
       happy: ['¿Qué tal tu día, {owner}?|How\'s your day, {owner}?', 'Me encanta charlar contigo.|I love chatting with you.',
         'Hoy me siento muy a gusto.|I feel really comfortable today.', '¿Sabías que "chispa" significa "spark"?|Did you know "chispa" means "spark"?'],
       missing: ['Te echo de menos un poquito…|I miss you a little…', '¿Practicamos aunque sea cinco minutos?|Shall we practice, even five minutes?',
@@ -194,7 +194,7 @@ const PALABRAS = [
   ['darse cuenta', 'to realize', 'Me di cuenta de que era tarde.'],
   ['quedar', 'to arrange to meet', '¿Quedamos el sábado?'],
   ['soler', 'to usually do', 'Suelo leer antes de dormir.'],
-  ['agobiado/a', 'overwhelmed', 'Estoy un poco agobiada esta semana.'],
+  ['agobiado/a', 'overwhelmed', 'Esta semana tengo mucho agobio.'],
   ['merecer la pena', 'to be worth it', 'Merece la pena practicar cada día.'],
   ['a lo mejor', 'maybe', 'A lo mejor vamos a la playa.'],
   ['tener ganas de', 'to feel like', 'Tengo ganas de pintar.'],
@@ -213,7 +213,7 @@ const PALABRAS = [
   ['tardar', 'to take (time)', '¿Cuánto tardas en llegar?'],
   ['vale la pena', 'it\'s worth it', 'Vale la pena intentarlo.'],
   ['callejear', 'to wander the streets', 'Nos gusta callejear por el centro.'],
-  ['friolero/a', 'someone who gets cold easily', 'Soy muy friolera.'],
+  ['friolero/a', 'someone who gets cold easily', 'Siempre tengo frío; soy de las personas frioleras.'],
   ['ningunear', 'to ignore / belittle', 'No dejes que te ninguneen.'],
   ['empalagoso/a', 'overly sweet', 'Este postre es empalagoso.'],
   ['trasnochar', 'to stay up late', 'Anoche trasnoché viendo una serie.'],
