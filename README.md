@@ -34,3 +34,25 @@ python3 -m http.server 8000
 Add `?debug` to the URL for time-travel and free-sparkle buttons in the **More** tab.
 
 Data is saved in that phone's browser (photos in IndexedDB). Back it up from **More → Save backup**.
+
+## Lydia's six hobbies (v3)
+Each one has its own species, session types, milestone ideas, Easy / Medium / Stretch challenges, personality lines, things it does while the app is closed, and a journal. All the words are in `js/hobbies.js`, and the art is in `js/species.js`.
+
+| Hobby | Species | Journal |
+|---|---|---|
+| Beginner Guitar | Strumbun (guitar-pick fox) | chords known + songbook |
+| Reading | Bookwyrm (book dragon) | current book + finished shelf with ratings |
+| Ceramics | Clayling (lump → pinch pot → mug → celadon vase → kintsugi) | pieces: thrown → trimmed → bisque → glazed → done |
+| Watercolor | Blotto (paint drop that gains colors) | techniques checklist + photo gallery |
+| Other-hand writing | Inkling (notebook-paper owl) | workbooks with page progress |
+| Spanish (intermediate) | Chispa (macaw; tap its bubble for English) | palabra del día, vocab + flashcards, grammar checklist |
+
+## Saving
+- Every save goes to localStorage **and** IndexedDB. If one copy is lost, the other restores it on the next launch.
+- A daily snapshot is kept for the last 14 days (More → Your data → Daily snapshots).
+- The app asks the browser for persistent storage.
+- Backups: a backup file, or a copy/paste save code.
+- **iPhone:** add the app to the Home Screen. Home Screen apps are exempt from Safari's 7-day storage cleanup. Safari and the Home Screen app keep **separate** saves, so move progress between them with the save code.
+
+## Background life
+While the app is closed, each creature has a deterministic activity for every 30-minute block: practicing, napping, visiting friends, or asleep from 11pm to 7am. After 2+ hours away, a "While you were away…" report shows what they did and when their mood dipped, and adds the sparkles they found (max 12).

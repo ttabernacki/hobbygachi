@@ -401,7 +401,10 @@ function heartGrid(color) {
 const _spriteCache = new Map();
 function creatureSprite(stage, palette, expr, hat, hobby) {
   const key = `${stage}|${palette.join(',')}|${expr}|${hat || ''}|${hobby || ''}`;
-  if (!_spriteCache.has(key)) _spriteCache.set(key, gridToCanvas(buildCreature(stage, palette, expr, hat, hobby)));
+  if (!_spriteCache.has(key)) {
+    const sp = typeof SPECIES !== 'undefined' && hobby && SPECIES[hobby];
+    _spriteCache.set(key, gridToCanvas(sp ? buildSpecies(sp, stage, expr, hat) : buildCreature(stage, palette, expr, hat, hobby)));
+  }
   return _spriteCache.get(key);
 }
 function eggSprite(palette, cracks) {

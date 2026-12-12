@@ -252,3 +252,54 @@ textarea { min-height: 64px; resize: vertical; }
 .letter-item summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
 .letter-item summary small { color: var(--muted); font-weight: 600; flex: none; }
 .letter-item .letter { margin-bottom: 4px; }
+
+/* ---- v3: featured hobbies, journals, saving, background life ---- */
+.doing { font-size: 12px; color: #7a6a9a; margin: 2px 0 4px; }
+.doing.center { text-align: center; margin: -2px 0 6px; font-size: 13px; }
+.challenge .tier { margin-left: 6px; font: inherit; font-size: 11px; border: 1.5px solid #e9c46a; background: #fff; color: #b07a12; border-radius: 999px; padding: 1px 8px; }
+.hobby-grid.featured button { padding: 6px 4px 8px; position: relative; }
+.hobby-grid.featured canvas { width: 48px; height: 48px; image-rendering: pixelated; display: block; margin: 0 auto; }
+.hobby-grid.featured b { display: block; font-family: var(--pixel); font-size: 14px; }
+.hobby-grid.featured small { display: block; font-size: 11px; color: var(--muted); }
+.hobby-grid .have { position: absolute; top: 4px; right: 6px; font-size: 9px; font-style: normal; color: var(--muted); }
+.more-hobbies { margin-top: 10px; }
+.more-hobbies summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.chips.small .chip { font-size: 12px; padding: 5px 10px; }
+#msChips { margin-top: 8px; }
+.stage-view .bubble.translatable { pointer-events: auto; cursor: pointer; text-decoration: underline dotted #c9a0b0; }
+.note.extra { background: #f4efff; }
+.add-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.add-row input { flex: 1; min-width: 0; }
+.add-row input[type=number], .add-row .num { max-width: 84px; }
+.list .li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.list .li:last-child { border-bottom: 0; }
+.list .li small { color: var(--muted); }
+.pipe { display: block; margin-top: 3px; font-size: 11px; }
+.pipe i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #eadfd6; margin-right: 3px; vertical-align: middle; }
+.pipe i.on { background: #6fb8a6; }
+.rate-row { margin-top: 10px; font-size: 14px; }
+.rate button { border: 0; background: none; font-size: 22px; color: #e8cf8a; padding: 0 2px; }
+.rate button:active { color: var(--gold); }
+.stars[data-rate] { cursor: pointer; }
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gallery .thumb { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.palabra { background: #fff2ec; border-color: #ffd0bd; }
+.palabra .t { font-family: var(--pixel); font-size: 12px; color: #c9583c; }
+.palabra b { font-size: 20px; }
+.palabra .ex { font-style: italic; margin: 4px 0 8px; color: #6a4a50; }
+.flash { text-align: center; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 22px 12px; margin: 10px 0; }
+.flash b { display: block; font-size: 24px; font-family: var(--pixel); }
+.flash small { display: block; color: var(--muted); margin-top: 6px; font-size: 15px; }
+.away { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.away-row { display: flex; gap: 10px; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 6px 10px; font-size: 14px; }
+.away-row.mood { background: #fff6f8; }
+.away-row canvas { width: 40px; height: 40px; image-rendering: pixelated; display: block; }
+.away-row small { display: block; color: var(--muted); font-size: 12px; }
+.banner.install { background: #eef6ff; border-color: #bcd8f5; color: #2f4a6b; text-align: left; }
+.banner.install p { margin: 4px 0 8px; font-size: 13px; }
+.save-status { font-size: 14px; line-height: 1.6; }
+.save-status small { color: var(--muted); }
+.snaps { margin-top: 10px; }
+.snaps summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.snap { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed var(--line); }
+textarea.code { width: 100%; min-height: 120px; font-family: monospace; font-size: 11px; word-break: break-all; }
