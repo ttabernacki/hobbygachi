@@ -56,3 +56,6 @@ Each one has its own species, session types, milestone ideas, Easy / Medium / St
 
 ## Background life
 While the app is closed, each creature has a deterministic activity for every 30-minute block: practicing, napping, visiting friends, or asleep from 11pm to 7am. After 2+ hours away, a "While you were away…" report shows what they did and when their mood dipped, and adds the sparkles they found (max 12).
+
+## iPhone app
+See [IOS.md](IOS.md). Run `npm install`, then `npm run ios`, then press ▶︎ in Xcode.

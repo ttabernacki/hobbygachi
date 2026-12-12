@@ -1248,8 +1248,9 @@ function paintSaveStatus(el) {
   const rows = [
     ['Saved on this phone', true],
     ['Second copy (backup database)', st.idb],
-    ['Protected from browser cleanup', st.persisted || home],
-    ['Installed on the Home Screen', home],
+    ...(Store.native() ? [['Third copy (iPhone app storage)', st.native]] : []),
+    ['Protected from cleanup', st.persisted || home],
+    [Store.native() ? 'Running as the iPhone app' : 'Installed on the Home Screen', home],
   ];
   el.innerHTML = rows.map(([t, ok]) => `<div>${ok ? '✅' : '⚪️'} ${t}</div>`).join('')
     + `<small>Last saved ${state.savedAt ? new Date(state.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—'}</small>`;
@@ -1416,6 +1417,9 @@ function renderMoreTab() {
       <p style="margin-top:0">Every note you've received, to read again whenever.</p>
       <button class="btn soft block" id="letters">Open letters (${state.letters.length})</button>
     </div>
+    <div class="section-title">🎁 Gift link</div>
+    <div class="card"><p style="margin-top:0">Got a gift link? Paste it here to open it.</p>
+      <div class="add-row"><input type="text" id="giftIn" placeholder="https://…?gift=…"><button class="btn small" id="giftGo">Open</button></div></div>
     <div class="section-title">🔊 Sound</div>
     <div class="card"><button class="btn soft block" id="snd">${Sfx.muted ? '🔇 Sound is off (tap to turn on)' : '🔊 Sound is on (tap to mute)'}</button></div>
     <div class="section-title">💾 Your data</div>
@@ -1434,6 +1438,13 @@ function renderMoreTab() {
   </div>`;
   $('#busy', el).onclick = () => { setBusy(!state.busy.on); toast(state.busy.on ? 'Shh… everyone\'s napping 🌙' : 'Good morning, friends! ☀️'); renderAll(); };
   $('#letters', el).onclick = openLetters;
+  $('#giftGo', el).onclick = () => {
+    const v = $('#giftIn', el).value.trim();
+    const m = v.match(/[?&]gift=([^&#\s]+)/) || v.match(/^([A-Za-z0-9_-]{8,})$/);
+    const g = m && redeemGift(m[1]);
+    if (g) runQueue([next => showLetter(g, next), () => renderAll()]);
+    else toast(m ? 'That gift was already opened ♥' : 'That doesn\'t look like a gift link.');
+  };
   $('#snd', el).onclick = () => { Sfx.setMuted(!Sfx.muted); Sfx.tap(); renderAll(); };
   $('#exp', el).onclick = () => {
     const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
@@ -1511,6 +1522,14 @@ document.addEventListener('visibilitychange', () => {
   if (sheet.classList.contains('hidden')) { renderAll(); checkAway(); }
 });
 window.addEventListener('pagehide', () => { state.lastSeenAt = now(); save(); Store.flush(); });
+// iPhone app: save the moment it goes to the background, check in when it comes back.
+try {
+  const AppPlugin = Store.native() && window.Capacitor.Plugins.App;
+  if (AppPlugin) AppPlugin.addListener('appStateChange', ({ isActive }) => {
+    if (!isActive) { state.lastSeenAt = now(); save(); Store.flush(); }
+    else if (sheet.classList.contains('hidden')) { renderAll(); checkAway(); }
+  });
+} catch (e) { /* not in the app */ }
 setInterval(() => { if (!document.hidden) { state.lastSeenAt = now(); save(); } }, 60e3);
 
 // ======================================================================
@@ -1537,6 +1556,9 @@ function takeGiftFromUrl() {
   if (!code) return null;
   params.delete('gift');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  return redeemGift(code);
+}
+function redeemGift(code) {
   try {
     const g = decodeGift(code);
     if (!g.i || state.giftsRedeemed.includes(g.i)) return null;
@@ -1642,7 +1664,8 @@ function paintSound() { soundBtn.textContent = Sfx.muted ? '🔇' : '🔊'; }
 soundBtn.onclick = () => { Sfx.setMuted(!Sfx.muted); paintSound(); Sfx.tap(); if (activeTab === 'more') renderAll(); };
 paintSound();
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// The iPhone app bundles its files, so it needs no service worker.
+if (!Store.native() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 

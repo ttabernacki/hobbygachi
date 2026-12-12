@@ -1,0 +1,24 @@
+{
+  "name": "hobbygachi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cozy hobby creatures that grow when you do the things you love.",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios",
+    "sync": "npm run build && npx cap sync ios",
+    "icons": "npx @capacitor/assets generate --ios --iconBackgroundColor '#fdf3e7' --splashBackgroundColor '#fdf3e7'"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/pixelify-sans": "^5.3.1"
+  }
+}

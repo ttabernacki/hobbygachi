@@ -1,7 +1,7 @@
 /* Hobbygachi service worker: network-first, falling back to cache when offline. */
-const CACHE = 'hobbygachi-v3';
+const CACHE = 'hobbygachi-v4';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/hobbies.js', 'js/sprites.js', 'js/species.js', 'js/audio.js', 'js/photos.js', 'js/store.js', 'js/app.js',
-  'manifest.webmanifest', 'icons/icon-192.png'];
+  'manifest.webmanifest', 'fonts/nunito-latin-500-normal.woff2', 'fonts/nunito-latin-700-normal.woff2', 'fonts/nunito-latin-800-normal.woff2', 'fonts/pixelify-sans-latin-500-normal.woff2', 'fonts/pixelify-sans-latin-700-normal.woff2', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

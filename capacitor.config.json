@@ -1,0 +1,11 @@
+{
+  "appId": "com.hobbygachi.app",
+  "appName": "Hobbygachi",
+  "webDir": "www",
+  "backgroundColor": "#fdf3e7",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#fdf3e7",
+    "scrollEnabled": true
+  }
+}

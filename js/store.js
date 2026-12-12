@@ -11,6 +11,10 @@
  * is exempt from Safari's 7-day cleanup. Safari tabs and the Home Screen
  * app do NOT share storage: use backup / save code to move between them. */
 const Store = (() => {
+  // Inside the iPhone app (Capacitor), saves also go to native app storage
+  // (iOS UserDefaults), which iOS never clears the way it can clear web storage.
+  const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const prefs = () => (native() && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) || null;
   const DB = 'hobbygachi-save', OS = 'kv', KEEP_SNAPS = 14;
   let dbp = null;
   function db() {
@@ -39,7 +43,7 @@ const Store = (() => {
   const del = k => idb('readwrite', s => s.delete(k));
   const keys = () => idb('readonly', s => s.getAllKeys());
 
-  const status = { idb: false, persisted: false, lastIdbSave: 0, lastError: null };
+  const status = { idb: false, persisted: false, native: false, lastIdbSave: 0, lastError: null };
 
   let pending = null, timer = null;
   function mirror(json) {
@@ -51,6 +55,8 @@ const Store = (() => {
     clearTimeout(timer);
     if (!pending) return;
     const json = pending; pending = null;
+    const P = prefs();
+    if (P) { try { await P.set({ key: 'state', value: json }); status.native = true; } catch (e) { status.lastError = String(e); } }
     try {
       await put('state', json);
       status.idb = true; status.lastIdbSave = Date.now();
@@ -60,8 +66,15 @@ const Store = (() => {
       for (const k of snaps.slice(0, Math.max(0, snaps.length - KEEP_SNAPS))) await del(k);
     } catch (e) { status.lastError = String(e); }
   }
+  const savedAtOf = json => { try { return JSON.parse(json).savedAt || 0; } catch (e) { return -1; } };
+  // Returns the newest backup copy (IndexedDB, or native storage in the app).
   async function loadIdb() {
-    try { const v = await get('state'); status.idb = true; return v || null; } catch (e) { status.lastError = String(e); return null; }
+    let a = null, b = null;
+    try { a = await get('state'); status.idb = true; } catch (e) { status.lastError = String(e); }
+    const P = prefs();
+    if (P) { try { b = (await P.get({ key: 'state' })).value; status.native = true; } catch (e) { status.lastError = String(e); } }
+    if (a && b) return savedAtOf(b) > savedAtOf(a) ? b : a;
+    return a || b || null;
   }
   async function snapshots() {
     try {
@@ -77,6 +90,7 @@ const Store = (() => {
     } catch (e) { return []; }
   }
   async function persist() {
+    if (native()) { status.persisted = true; return true; }
     try {
       if (navigator.storage && navigator.storage.persisted) {
         status.persisted = await navigator.storage.persisted();
@@ -85,7 +99,7 @@ const Store = (() => {
     } catch (e) { /* not supported */ }
     return status.persisted;
   }
-  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const standalone = () => native() || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  return { mirror, flush, loadIdb, snapshots, persist, status, standalone, isIOS };
+  return { mirror, flush, loadIdb, snapshots, persist, status, standalone, isIOS, native };
 })();
